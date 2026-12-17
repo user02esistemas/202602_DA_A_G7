@@ -1,6 +1,6 @@
 package pe.northmedical.servicio;
 
-import org.hibernate.Session;
+import jakarta.persistence.EntityManager;
 
 import pe.northmedical.datos.Consultas;
 
@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.*;
 
 final class Panel extends Consultas {
-    Panel(Session s) {
+    Panel(EntityManager s) {
         super(s);
     }
 
@@ -16,7 +16,7 @@ final class Panel extends Consultas {
         boolean admin = rol.equals("ADMINISTRADOR"),
                 cliente = rol.equals("CLIENTE"),
                 almacen = rol.equals("ALMACENERO");
-        if (admin) d.put("series", new Numeracion(sesion).consultar());
+        if (admin) d.put("series", new Numeracion(em).consultar());
         d.put("pagoWeb", Comercio.pagosWebActivos());
         if (cliente || rol.equals("CAJERO"))
             d.put(
@@ -352,4 +352,3 @@ final class Panel extends Consultas {
         d.put("movimientos", docs);
     }
 }
-

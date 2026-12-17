@@ -1,16 +1,23 @@
 package pe.northmedical.datos;
 
+import jakarta.persistence.EntityManager;
 import org.hibernate.Session;
+import org.hibernate.jdbc.ReturningWork;
 
 import java.sql.*;
 import java.util.*;
 
 // El mismo contexto transaccional de Hibernate cubre la entidad y los movimientos de inventario.
 public class Consultas {
-    protected final Session sesion;
+    protected final EntityManager em;
 
-    public Consultas(Session sesion) {
-        this.sesion = sesion;
+    public Consultas(EntityManager em) {
+        this.em = em;
+    }
+
+    // Los bloqueos de SQL Server y las operaciones JPA comparten conexión y transacción.
+    private <T> T conConexion(ReturningWork<T> trabajo) {
+        return em.unwrap(Session.class).doReturningWork(trabajo);
     }
 
     private PreparedStatement preparar(Connection c, String sql, Object[] args)
@@ -21,7 +28,7 @@ public class Consultas {
     }
 
     public int ejecutar(String sql, Object... args) {
-        return sesion.doReturningWork(
+        return conConexion(
                 c -> {
                     try (var st = preparar(c, sql, args)) {
                         return st.executeUpdate();
@@ -30,7 +37,7 @@ public class Consultas {
     }
 
     public int insertar(String sql, Object... args) {
-        return sesion.doReturningWork(
+        return conConexion(
                 c -> {
                     try (var st = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
                         for (int i = 0; i < args.length; i++) st.setObject(i + 1, args[i]);
@@ -56,7 +63,7 @@ public class Consultas {
     }
 
     public List<Map<String, Object>> lista(String sql, Object... args) {
-        return sesion.doReturningWork(
+        return conConexion(
                 c -> {
                     var filas = new ArrayList<Map<String, Object>>();
                     try (var st = preparar(c, sql, args);

@@ -1,6 +1,6 @@
 package pe.northmedical.servicio;
 
-import org.hibernate.Session;
+import jakarta.persistence.EntityManager;
 
 import java.math.*;
 import java.security.SecureRandom;
@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 public class Comercio extends Gestion {
-    public Comercio(Session s, Map<String, String> params, int id) {
+    public Comercio(EntityManager s, Map<String, String> params, int id) {
         super(s, params, id);
         inventario = new Inventario(s);
     }
@@ -436,7 +436,7 @@ public class Comercio extends Gestion {
         // La oferta y su registro de aprobación se guardan en la misma transacción.
         if (nuevaOferta) ofertar(mov, bloquear(mov), true);
         if (modo.equals("pedido"))
-            new Numeracion(sesion).fijarPedido(this, mov, cliente, (BigDecimal) bloquear(mov).get("total"));
+            new Numeracion(em).fijarPedido(this, mov, cliente, (BigDecimal) bloquear(mov).get("total"));
         if (pagoInmediato) pagarWeb(mov, bloquear(mov));
         if (directa) {
             // Solo el pedido recién creado en mostrador puede salir sin preparación de almacén.
@@ -567,7 +567,7 @@ public class Comercio extends Gestion {
             if (((BigDecimal) doc.get("total")).compareTo(total) != 0)
                 throw new IllegalArgumentException("El importe reservado no coincide con la oferta.");
             if ("aceptarPagar".equals(accion)) pagarWeb(pedido, reservado);
-            else new Numeracion(sesion).fijarPedido(this, pedido, cliente, total);
+            else new Numeracion(em).fijarPedido(this, pedido, cliente, total);
         }
     }
 
@@ -725,7 +725,7 @@ public class Comercio extends Gestion {
     private int registrarVenta(int id, Object cliente, BigDecimal total, String canal, boolean desdeCaja) {
         int venta = vincular("VENTA", canal, cliente, "PAGADA", id, "VENTA_PEDIDO");
         copiar(id, venta);
-        new Numeracion(sesion).asignar(venta, id, cliente, total, this, desdeCaja);
+        new Numeracion(em).asignar(venta, id, cliente, total, this, desdeCaja);
         if (desdeCaja)
             ejecutar("""
                 UPDATE movimiento SET observaciones=NULL WHERE id_movimiento=? AND canal IN ('COMERCIAL','WEB')

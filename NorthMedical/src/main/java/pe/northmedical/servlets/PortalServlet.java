@@ -1,4 +1,4 @@
-package pe.northmedical.controlador;
+package pe.northmedical.servlets;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -6,7 +6,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 
-import pe.northmedical.datos.Conexion;
+import pe.northmedical.conexion.Conexion;
+import pe.northmedical.controladores.AuditoriaControlador;
+import pe.northmedical.controladores.PortalControlador;
 import pe.northmedical.servicio.Comercio;
 import pe.northmedical.servicio.Gestion;
 
@@ -139,11 +141,7 @@ public class PortalServlet extends HttpServlet {
                 try {
                     db.transaccion(
                             s -> {
-                                new Comercio(s, Map.of(), uid)
-                                        .ejecutar(
-                                                "INSERT INTO auditoria_evento(id_usuario,modulo,accion,entidad,id_entidad) VALUES (?,'Portal','salir','usuario',?)",
-                                                uid,
-                                                uid);
+                                new AuditoriaControlador(s).registrarAcceso(uid, "salir");
                                 return null;
                             });
                 } catch (RuntimeException ex) {
@@ -171,10 +169,8 @@ public class PortalServlet extends HttpServlet {
                     db.transaccion(
                             s -> {
                                 var app = new Comercio(s, Map.of(), cred.id());
-                                app.ejecutar(
-                                        "INSERT INTO auditoria_evento(id_usuario,modulo,accion,entidad,id_entidad) VALUES (?,'Portal','entrar','usuario',?)",
-                                        cred.id(),
-                                        cred.id());
+                                if (app.revision != cred.revision()) throw new SecurityException();
+                                new AuditoriaControlador(s).registrarAcceso(cred.id(), "entrar");
                                 return new Acceso(cred.id(), app.revision);
                             });
             establecerSesion(req, session, login);
@@ -204,10 +200,7 @@ public class PortalServlet extends HttpServlet {
                                 if (!Objects.equals(session.getAttribute("revision"), app.revision))
                                     throw new SecurityException();
                                 long rev = app.actualizarClave(hashNuevo);
-                                app.ejecutar(
-                                        "INSERT INTO auditoria_evento(id_usuario,modulo,accion,entidad,id_entidad) VALUES (?,'Portal','cambiarClave','usuario',?)",
-                                        uid,
-                                        uid);
+                                new AuditoriaControlador(s).registrarAcceso(uid, "cambiarClave");
                                 return rev;
                             });
             req.changeSessionId();
@@ -239,17 +232,13 @@ public class PortalServlet extends HttpServlet {
                                                     app.crearCuenta(op, hashFinal);
                                             default -> throw new SecurityException();
                                         };
-                                app.ejecutar(
-                                        "INSERT INTO auditoria_evento(id_usuario,modulo,accion,entidad,id_entidad) VALUES (?,'Portal',?,'usuario',?)",
-                                        cuenta,
-                                        op,
-                                        cuenta);
+                                new AuditoriaControlador(s).registrarAcceso(cuenta, op);
                                 return new Acceso(
                                         cuenta, new Comercio(s, Map.of(), cuenta).revision);
                             }
                             if (!Objects.equals(session.getAttribute("revision"), app.revision))
                                 throw new SecurityException();
-                            ejecutarAccion(app, op, p, uid, hashFinal, respuesta);
+                            new PortalControlador(s).ejecutarAccion(app, op, p, uid, hashFinal, respuesta);
                             return null;
                         });
         if (login != null) establecerSesion(req, session, login);
@@ -262,76 +251,6 @@ public class PortalServlet extends HttpServlet {
         session.setAttribute("uid", login.id());
         session.setAttribute("revision", login.revision());
         session.setAttribute("csrf", UUID.randomUUID().toString());
-    }
-
-    private void ejecutarAccion(
-            Comercio app,
-            String op,
-            Map<String, String> p,
-            int uid,
-            String hashPrecalculado,
-            Map<String, Object> respuesta) {
-        String registro = op.equals("perfil") ? String.valueOf(uid) : p.getOrDefault("id", "");
-        switch (op) {
-            case "usuario" -> registro = String.valueOf(app.crearCuenta(op, hashPrecalculado));
-            case "buscarClientes" -> {
-                respuesta.put("clientes", app.buscarClientes());
-                return;
-            }
-            case "kardex" -> {
-                respuesta.put("kardex", app.kardexProducto());
-                return;
-            }
-            case "perfil" -> app.guardarPerfil();
-            case "series", "asignarRol" -> {
-                app.guardar(op); // Estas acciones guardan su propio detalle de auditoría.
-                return;
-            }
-            case "categoria",
-                    "marca",
-                    "producto",
-                    "presentacion",
-                    "estado",
-                    "editarUsuario",
-                    "cliente",
-                    "proveedor",
-                    "rol",
-                    "negocio" ->
-                    registro = String.valueOf(app.guardar(op));
-            case "lote" -> registro = String.valueOf(app.recibir());
-            case "corregirLote", "anularLote" -> app.modificarLote(op);
-            case "merma" -> registro = String.valueOf(app.registrarMerma());
-            case "reasignarLotes" -> app.reasignarLotes();
-            case "ventaDirecta", "pedido", "pedidoWeb", "cotizar", "recotizar" -> {
-                String codigo = app.emitir(op);
-                respuesta.put("codigo", codigo);
-                registro =
-                        String.valueOf(
-                                app.numero(
-                                        "SELECT id_movimiento FROM movimiento WHERE codigo_documento=?",
-                                        codigo));
-            }
-            case "fraccionar" -> app.fraccionar();
-            case "ofertar", "aprobar", "devolver", "aceptar", "aceptarPagar", "rechazar" ->
-                    app.cotizacion(op);
-            case "preparar", "cobrar", "cobrarEntregar", "entregar", "cancelar" -> app.resolver(op);
-            case "abrir", "cerrar" -> registro = String.valueOf(app.caja(op.equals("abrir")));
-            default -> throw new SecurityException();
-        }
-        Long idEntidad = null;
-        if (registro != null && registro.matches("[1-9][0-9]*")) {
-            try {
-                idEntidad = Long.parseLong(registro);
-            } catch (NumberFormatException ignored) {
-                idEntidad = null;
-            }
-        }
-        app.ejecutar(
-                "INSERT INTO auditoria_evento(id_usuario,modulo,accion,entidad,id_entidad) VALUES (?,'Portal',?,?,?)",
-                uid,
-                op,
-                "estado".equals(op) ? p.get("tabla") : op,
-                idEntidad);
     }
 
     private boolean esConflictoDatos(Throwable ex) {

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.1">
+  <persistence-unit name="NorthMedicalPU" transaction-type="RESOURCE_LOCAL">
+    <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+    <class>pe.northmedical.entidades.Persona</class>
+    <class>pe.northmedical.entidades.Cliente</class>
+    <class>pe.northmedical.entidades.Proveedor</class>
+    <class>pe.northmedical.entidades.Usuario</class>
+    <class>pe.northmedical.entidades.Rol</class>
+    <class>pe.northmedical.entidades.UsuarioRol</class>
+    <class>pe.northmedical.entidades.ConfiguracionSistema</class>
+    <class>pe.northmedical.entidades.AuditoriaEvento</class>
+    <class>pe.northmedical.entidades.Categoria</class>
+    <class>pe.northmedical.entidades.Marca</class>
+    <class>pe.northmedical.entidades.Producto</class>
+    <class>pe.northmedical.entidades.Presentacion</class>
+    <class>pe.northmedical.entidades.ProductoLote</class>
+    <class>pe.northmedical.entidades.ProductoKardex</class>
+    <class>pe.northmedical.entidades.Operacion</class>
+    <class>pe.northmedical.entidades.MetodoPago</class>
+    <class>pe.northmedical.entidades.SesionCaja</class>
+    <class>pe.northmedical.entidades.Movimiento</class>
+    <class>pe.northmedical.entidades.MovimientoProducto</class>
+    <class>pe.northmedical.entidades.MovimientoDinero</class>
+    <class>pe.northmedical.entidades.MovimientoReferencia</class>
+    <class>pe.northmedical.entidades.ProductoReferencia</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+    <properties>
+      <property name="jakarta.persistence.jdbc.driver" value="com.microsoft.sqlserver.jdbc.SQLServerDriver"/>
+      <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
+      <property name="hibernate.default_schema" value="dbo"/>
+      <property name="hibernate.hbm2ddl.auto" value="none"/>
+      <property name="hibernate.connection.provider_class" value="org.hibernate.hikaricp.internal.HikariCPConnectionProvider"/>
+      <property name="hibernate.hikari.maximumPoolSize" value="16"/>
+      <property name="hibernate.hikari.minimumIdle" value="2"/>
+    </properties>
+  </persistence-unit>
+</persistence>

@@ -1,10 +1,9 @@
 package pe.northmedical.servicio;
 
-import org.hibernate.Session;
+import jakarta.persistence.EntityManager;
 
 import pe.northmedical.datos.Consultas;
-import pe.northmedical.modelo.Operacion;
-import pe.northmedical.modelo.Rol;
+import pe.northmedical.controladores.ConfiguracionControlador;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -13,15 +12,15 @@ import java.util.*;
 final class Administracion extends Consultas {
     private final Gestion g;
 
-    Administracion(Session sesion, Gestion contexto) {
-        super(sesion);
+    Administracion(EntityManager em, Gestion contexto) {
+        super(em);
         contexto.exigir();
         g = contexto;
     }
 
     int guardar(String accion) {
         if ("series".equals(accion)) {
-            new Numeracion(sesion).configurar(g);
+            new Numeracion(em).configurar(g);
             return 1;
         }
         int id = g.entero("id");
@@ -45,11 +44,7 @@ final class Administracion extends Consultas {
                 BigDecimal limite = g.monto("limite");
                 if (limite.compareTo(BigDecimal.valueOf(100)) > 0)
                     throw new IllegalArgumentException("El descuento no puede superar el 100 %.");
-                if (ejecutar(
-                                "UPDATE rol SET descuento_maximo_pct=? WHERE id_rol=? AND nombre='ASESOR_COMERCIAL'",
-                                limite,
-                                id)
-                        != 1) throw new SecurityException();
+                new ConfiguracionControlador(em).actualizarLimiteAsesor(id, limite);
             }
             case "negocio" -> {
                 configurar();
@@ -284,17 +279,17 @@ final class Administracion extends Consultas {
 
     void completar(Map<String, Object> d) {
         d.put("miId", g.uid);
-        var rolesActivos =
-                sesion.createQuery("from Rol where activo=true order by nombre", Rol.class).list();
+        var configuracion = new ConfiguracionControlador(em);
+        var rolesActivos = configuracion.obtenerRolesActivos();
         d.put(
                 "roles",
                 rolesActivos.stream()
-                        .map(r -> Map.<String, Object>of("nombre", r.nombre))
+                        .map(r -> Map.<String, Object>of("nombre", r.getNombre()))
                         .toList());
         d.put(
                 "permisos",
                 rolesActivos.stream()
-                        .map(r -> Map.<String, Object>of("id", r.id, "nombre", r.nombre, "limite", r.limite))
+                        .map(r -> Map.<String, Object>of("id", r.getId(), "nombre", r.getNombre(), "limite", r.getLimite()))
                         .toList());
         var usuarios = lista(
                         """
@@ -312,27 +307,25 @@ final class Administracion extends Consultas {
         d.put("usuarios",usuarios);
         d.put(
                 "medios",
-                lista(
-                        """
-            SELECT id_metodo_pago id,nombre,habilitado_pos activo FROM metodo_pago
-            WHERE activo=1 AND nombre IN ('EFECTIVO','TARJETA','YAPE_PLIN') ORDER BY nombre
-            """));
+                configuracion.obtenerMedios().stream()
+                        .map(m -> Map.<String, Object>of("id", m.getId(), "nombre", m.getNombre(),
+                                "activo", m.isHabilitadoPos()))
+                        .toList());
         d.put(
                 "operaciones",
-                sesion.createQuery("from Operacion order by descripcion", Operacion.class)
-                        .list()
+                configuracion.obtenerOperaciones()
                         .stream()
                         .map(
                                 o ->
                                         Map.<String, Object>of(
                                                 "codigo",
-                                                o.codigo,
+                                                o.getCodigo(),
                                                 "descripcion",
-                                                o.descripcion,
+                                                o.getDescripcion(),
                                                 "signo",
-                                                o.signo,
+                                                o.getSigno(),
                                                 "activo",
-                                                o.activo))
+                                                o.isActivo()))
                         .toList());
         d.put(
                 "turnos",

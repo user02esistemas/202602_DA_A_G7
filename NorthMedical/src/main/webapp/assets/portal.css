@@ -778,7 +778,7 @@ html:has(#carrito-lateral[open]){overflow:hidden}
  .registros .table td .btn[data-op=verDocumento]{padding:5px 3px;font-size:12px}
  .registros .table tr td:first-child b{overflow-wrap:anywhere}
 }
-@container(max-width:630px){
+@container (max-width:630px){
  .registros .table tr :is(td,th):not(:first-child):nth-last-child(n+3){display:none}
  .registros .table tr :is(td,th):nth-child(n){padding:5px 6px}
  .registros .table tr :is(td,th):first-child{white-space:normal;overflow-wrap:anywhere}

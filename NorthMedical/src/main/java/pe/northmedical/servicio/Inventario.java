@@ -1,6 +1,6 @@
 package pe.northmedical.servicio;
 
-import org.hibernate.Session;
+import jakarta.persistence.EntityManager;
 
 import pe.northmedical.datos.Consultas;
 
@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.*;
 
 final class Inventario extends Consultas {
-    Inventario(Session s) {
+    Inventario(EntityManager s) {
         super(s);
     }
 

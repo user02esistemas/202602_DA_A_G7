@@ -18,12 +18,13 @@
 <script defer src="assets/operaciones.js?v=69"></script>
 <script defer src="assets/administracion.js?v=66"></script>
 <script defer src="assets/navegacion.js?v=69"></script>
-<script defer src="assets/formularios.js?v=69"></script>
+<script defer src="assets/formularios.js?v=70"></script>
 <script defer src="assets/ticket.js?v=69"></script>
 <script defer src="assets/portal.js?v=69"></script>
 </head>
 <body>
 <div id="app"><jsp:include page="${empty modo ? 'panel.jsp' : 'acceso.jsp'}"/></div>
+<jsp:include page="catalogo.jsp"/>
 <dialog id="modal" aria-labelledby="titulo"></dialog>
 <dialog id="galeria" aria-labelledby="titulo-galeria"></dialog>
 <dialog id="carrito-lateral" aria-labelledby="titulo-carrito"></dialog>

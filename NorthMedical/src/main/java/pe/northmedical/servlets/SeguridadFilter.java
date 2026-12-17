@@ -1,4 +1,4 @@
-package pe.northmedical.controlador;
+package pe.northmedical.servlets;
 
 import jakarta.servlet.*;
 import jakarta.servlet.annotation.WebFilter;

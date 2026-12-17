@@ -144,14 +144,15 @@ function formulario(op, id) {
         texto = 'Guardar';
     switch (op) {
         case 'categoria':
-        case 'marca':
+        case 'marca': {
             titulo = op === 'categoria' ? 'Categoría' : 'Marca';
-            cuerpo =
-                campo('nombre', 'Nombre', x.nombre) +
-                (op === 'categoria'
-                    ? campo('descripcion', 'Descripción', x.descripcion, 'text', 'maxlength="500"')
-                    : '');
+            const plantilla = document.getElementById('form-' + op).cloneNode(true);
+            for (const input of plantilla.content.querySelectorAll('input')) {
+                input.defaultValue = x[input.name] ?? '';
+            }
+            cuerpo = plantilla.innerHTML;
             break;
+        }
         case 'producto':
             if (!datos.categorias.some((c) => c.activo))
                 return aviso('Crea primero una categoría activa.', true);

@@ -1,10 +1,11 @@
 package pe.northmedical.servicio;
 
-import org.hibernate.Session;
+import jakarta.persistence.EntityManager;
 import org.mindrot.jbcrypt.BCrypt;
 
 import pe.northmedical.datos.Consultas;
-import pe.northmedical.modelo.*;
+import pe.northmedical.controladores.*;
+import pe.northmedical.entidades.Persona;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -20,7 +21,7 @@ public class Gestion extends Consultas {
         this.claveHashPrecalculada = hash;
     }
 
-    public Gestion(Session s, Map<String, String> params, int id) {
+    public Gestion(EntityManager s, Map<String, String> params, int id) {
         super(s);
         p = params;
         uid = id;
@@ -83,29 +84,14 @@ public class Gestion extends Consultas {
     public record Credencial(int id, String hash, long revision) {}
 
     public Credencial buscarAcceso() {
-        var datos =
-                lista(
-                        "SELECT id_persona,password_hash,revision_sesion FROM usuario WHERE username=? AND activo=1",
-                        campo("usuario", 60));
-        if (datos.isEmpty()) return null;
-        var fila = datos.get(0);
-        return new Credencial(
-                num(fila.get("id_persona")),
-                (String) fila.get("password_hash"),
-                ((Number) fila.get("revision_sesion")).longValue());
+        var usuario = new UsuarioControlador(em).buscarActivo(campo("usuario", 60));
+        if (usuario == null) return null;
+        return new Credencial(usuario.getIdPersona(), usuario.getPasswordHash(), usuario.getRevisionSesion());
     }
 
     public Credencial credencialActual() {
-        var datos =
-                lista(
-                        "SELECT id_persona,password_hash,revision_sesion FROM usuario WHERE id_persona=? AND activo=1",
-                        uid);
-        if (datos.isEmpty()) throw new SecurityException();
-        var fila = datos.get(0);
-        return new Credencial(
-                num(fila.get("id_persona")),
-                (String) fila.get("password_hash"),
-                ((Number) fila.get("revision_sesion")).longValue());
+        var usuario = new UsuarioControlador(em).buscarActivo(uid);
+        return new Credencial(usuario.getIdPersona(), usuario.getPasswordHash(), usuario.getRevisionSesion());
     }
 
     public static boolean verificarClave(String clave, String hash) {
@@ -124,15 +110,7 @@ public class Gestion extends Consultas {
 
     public long actualizarClave(String hashNuevo) {
         if (uid == 0) throw new SecurityException();
-        if (ejecutar(
-                        "UPDATE usuario SET password_hash=?,revision_sesion=revision_sesion+1 WHERE id_persona=? AND activo=1",
-                        hashNuevo,
-                        uid)
-                != 1) throw new SecurityException();
-        return ((Number)
-                        fila("SELECT revision_sesion FROM usuario WHERE id_persona=?", uid)
-                                .get("revision_sesion"))
-                .longValue();
+        return new UsuarioControlador(em).cambiarClave(uid, revision, hashNuevo);
     }
 
     public int entrar() {
@@ -192,19 +170,16 @@ public class Gestion extends Consultas {
                                 ? claveHashPrecalculada
                                 : hashearClave(p.getOrDefault("clave", ""));
         comprobarUsuario(login, 0);
-        int rid = numero("SELECT id_rol FROM rol WHERE nombre=? AND activo=1", tipo);
-        int id = tipo.equals("CLIENTE") ? crearPersonaCliente() :
-                insertar(
-                        "INSERT INTO persona(tipo_persona,nombres,apellidos) VALUES ('NATURAL',?,?)",
-                        campo("nombre", 100), campo("apellidos", 100));
-        ejecutar(
-                "INSERT INTO usuario(id_persona,username,password_hash) VALUES (?,?,?)",
-                id,
-                login,
-                hash);
-        ejecutar("INSERT INTO usuario_rol(id_persona,id_rol) VALUES (?,?)", id, rid);
-        if (tipo.equals("CLIENTE")) ejecutar("INSERT INTO cliente(id_persona) VALUES (?)", id);
-        return id;
+        Persona persona;
+        if (tipo.equals("CLIENTE")) {
+            persona = personaCliente();
+        } else {
+            persona = new Persona();
+            persona.setTipoPersona("NATURAL");
+            persona.setNombres(campo("nombre", 100));
+            persona.setApellidos(campo("apellidos", 100));
+        }
+        return new UsuarioControlador(em).insertarUsuario(persona, login, hash, tipo);
     }
 
     String contacto(String clave, int max) {
@@ -359,15 +334,19 @@ public class Gestion extends Consultas {
         return new DatosCliente(tipo, nombres, apellidos, razon, clase, numeroDoc, c);
     }
 
-    private int crearPersonaCliente() {
-        var d = datosCliente(0);
-        var c = d.contacto();
-        return insertar("""
-                INSERT INTO persona(tipo_persona,nombres,apellidos,razon_social,tipo_documento,
-                    numero_documento,correo,telefono,direccion)
-                VALUES (?,?,?,?,?,?,?,?,?)
-                """, d.tipo(), d.nombres(), d.apellidos(), d.razon(), d.tipoDocumento(),
-                d.documento(), c.correo(), c.telefono(), c.direccion());
+    private Persona personaCliente() {
+        var datos = datosCliente(0);
+        Persona persona = new Persona();
+        persona.setTipoPersona(datos.tipo());
+        persona.setNombres(datos.nombres());
+        persona.setApellidos(datos.apellidos());
+        persona.setRazonSocial(datos.razon());
+        persona.setTipoDocumento(datos.tipoDocumento());
+        persona.setNumeroDocumento(datos.documento());
+        persona.setCorreo(datos.contacto().correo());
+        persona.setTelefono(datos.contacto().telefono());
+        persona.setDireccion(datos.contacto().direccion());
+        return persona;
     }
 
     void actualizarPersonaCliente(int id) {
@@ -387,17 +366,15 @@ public class Gestion extends Consultas {
     }
 
     protected BigDecimal porcentajeIgv() {
-        var filas = lista("SELECT porcentaje_igv igv FROM configuracion_sistema WHERE id_configuracion=1");
-        if (filas.isEmpty() || filas.get(0).get("igv") == null) return new BigDecimal("18.00");
-        return (BigDecimal) filas.get(0).get("igv");
+        return new ConfiguracionControlador(em).obtenerIgv();
     }
 
     public int guardar(String accion) {
         exigir();
         String entidad = accion.equals("estado") ? valor("tabla") : accion;
         if (Set.of("categoria", "marca", "producto", "presentacion").contains(entidad))
-            return new Catalogo(sesion, this).guardar(accion);
-        return new Administracion(sesion, this).guardar(accion);
+            return new Catalogo(em, this).guardar(accion);
+        return new Administracion(em, this).guardar(accion);
     }
 
     /** Búsqueda bajo demanda para caja y cotizaciones. No expone el documento completo. */
@@ -462,26 +439,15 @@ public class Gestion extends Consultas {
                     fila("SELECT CONCAT_WS(' ',nombres,apellidos) nombre FROM persona WHERE id_persona=?", uid).get("nombre"));
         d.put(
                 "categorias",
-                sesion.createQuery("from Categoria order by nombre", Categoria.class).list());
-        d.put("marcas", sesion.createQuery("from Marca order by nombre", Marca.class).list());
+                new CategoriaControlador(em).obtenerCategorias());
+        d.put("marcas", new MarcaControlador(em).obtenerMarcas());
         String filtro =
                 puede("ALMACENERO")
                         ? ""
                         : " AND p.activo=1 AND c.activo=1 AND COALESCE(m.activo,1)=1 AND p.visible_web=1";
-        d.put(
-                "productos",
-                lista(
-                        """
-            SELECT p.id_producto id,p.nombre,p.codigo_producto codigo,p.descripcion,p.imagen_url imagen,p.id_categoria categoria,
-            p.id_marca marca,p.stock_minimo_unidades minimo,p.controla_vencimiento vence,p.activo,
-            b.precio_venta precio, c.nombre grupo, m.nombre fabricante
-            FROM producto p JOIN categoria c ON p.id_categoria=c.id_categoria LEFT JOIN marca m ON m.id_marca=p.id_marca
-            JOIN producto_presentacion b ON b.id_producto=p.id_producto AND b.es_base=1 AND b.activo=1 WHERE 1=1
-            """
-                                + filtro
-                                + " ORDER BY p.nombre"));
-        new Panel(sesion).completar(d, uid, rol, filtro);
-        if (puede()) new Administracion(sesion, this).completar(d);
+        d.put("productos", new ProductoControlador(em).obtenerProductos(puede("ALMACENERO")));
+        new Panel(em).completar(d, uid, rol, filtro);
+        if (puede()) new Administracion(em, this).completar(d);
         if (rol.equals("CAJERO")) {
             d.put("caja", lista(RESUMEN_CAJA, uid, "ABIERTA"));
             d.put("ultimoCierre", lista(RESUMEN_CAJA, uid, "CERRADA"));

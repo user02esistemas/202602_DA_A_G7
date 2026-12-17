@@ -2,7 +2,7 @@ package pe.northmedical.servicio;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.hibernate.Session;
+import jakarta.persistence.EntityManager;
 import pe.northmedical.datos.Consultas;
 
 import java.util.*;
@@ -19,7 +19,7 @@ final class Numeracion extends Consultas {
     record Serie(String serie, int inicio) {}
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int LIMITE = 99999999;
-    Numeracion(Session sesion) { super(sesion); }
+    Numeracion(EntityManager em) { super(em); }
 
     // Tanto el guardado como las cajas toman este bloqueo hasta confirmar o revertir.
     private void bloquear() {
