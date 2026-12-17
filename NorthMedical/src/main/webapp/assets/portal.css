@@ -1123,6 +1123,10 @@ body:has(#menu-panel[open]){overflow:hidden}
 .ondas-nm{width:6.6cqw;height:7cqw}
 #numero-vista{font:600 6.3cqw/1.15 Consolas,"Courier New",monospace;letter-spacing:.43cqw;word-spacing:.5cqw;white-space:pre;text-shadow:0 1px 2px #030d28}
 .pie-plastico{font-size:2.85cqw;text-transform:uppercase;letter-spacing:.1em;color:#e1ebf6}
+.pie-plastico span:first-child{min-width:0;margin-right:3cqw}
+.pie-plastico span:last-child{flex-shrink:0}
+#titular-vista{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pago-tarjeta [data-ejemplo=titular]{text-transform:uppercase}
 .pie-plastico b{display:block;margin-top:1cqw;font-size:4.1cqw;color:white;font-weight:600;letter-spacing:.065em}
 .reverso-nm{transform:rotateY(-180deg);padding:8cqw 0 6cqw}
 .banda-nm{background:#0b1019;height:13cqw}

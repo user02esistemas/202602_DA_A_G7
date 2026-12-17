@@ -407,7 +407,7 @@ function lineaOferta(l) {
         <p>${l.cantidad} × ${soles(l.precio)} · ${formato(l.pres)?.stock ?? 0} disponibles</p>
         <div class="campos-oferta">
             <label>Descuento (%)<input type="number" class="form-control" data-porcentaje aria-describedby="descuento-${l.n}"
-                required min="0" max="100" step="0.01" inputmode="decimal"></label>
+                required min="0" max="99.99" step="0.01" inputmode="decimal"></label>
             ${campo('precio_' + l.n, 'Precio ofrecido (S/)', precio.toFixed(2), 'number',
                 `required min="0.01" step="0.01" inputmode="decimal" max="${l.precio}" data-precio="${l.precio}" data-cantidad="${l.cantidad}"`)}
         </div>
@@ -422,7 +422,7 @@ function lineaOferta(l) {
 function porcentajeOferta(precio) {
     const base = centimos(precio.dataset.precio);
     return precio.validity.valid && base > 0
-        ? String(Math.round((base - centimos(precio.value)) * 10000 / base) / 100) : '';
+        ? String(Math.min(99.99, Math.round((base - centimos(precio.value)) * 10000 / base) / 100)) : '';
 }
 
 function actualizarOferta(editado) {

@@ -18,7 +18,7 @@ function botonesDoc(x) {
         if (x.estado === 'PENDIENTE' && propio) return b('Cancelar solicitud', 'cancelar', 'suave');
     }
     if (x.tipo === 'PEDIDO') {
-        if (x.prueba && !datos.pagoWeb) return '';
+        if (x.pagoWebLocal && !datos.pagoWeb) return '';
         const cajero = datos.rol === 'CAJERO';
         const sinPago = ['PENDIENTE', 'PREPARADO'].includes(x.estado);
         let html = '';
@@ -52,7 +52,7 @@ function situacionPedido(x) {
     const listo = ['PREPARADO','PAGADO'].includes(x.estado);
     const pedido = x.loteVencido ? 'En revisión de Almacén' : preparacion ? 'Por preparar' : listo ? 'Listo para recoger' : nombresEstado[x.estado] || x.estado;
     const pendiente = ['PENDIENTE','PREPARADO'].includes(x.estado);
-    const deshabilitado = x.prueba && !datos.pagoWeb;
+    const deshabilitado = x.pagoWebLocal && !datos.pagoWeb;
     const pago = deshabilitado ? 'Pago web deshabilitado' :
         pendiente ? (datos.rol==='CLIENTE' ? 'Al recoger' : 'Por cobrar') :
         ['PAGADO_POR_PREPARAR','PAGADO','ENTREGADO'].includes(x.estado) ? 'Pagado' : 'No aplica';
@@ -68,13 +68,13 @@ function estadoDoc(x) {
         ? 'off' : ['PENDIENTE','DEVUELTA','EN_REVISION'].includes(x.estado) ? 'aviso' : '';
     if (x.tipo==='VENTA' && datos.rol==='CLIENTE') {
         const pedido = relacionado(x,'PEDIDO');
-        if (pedido && (!x.prueba || datos.pagoWeb)) {
+        if (pedido && (!x.pagoWebLocal || datos.pagoWeb)) {
             const situacion = pedido.loteVencido ? 'En revisión de Almacén' : pedido.estado==='ENTREGADO' ? 'Entregada' :
                 pedido.estado==='PAGADO' ? 'Lista para recoger' : 'En preparación';
             return `<span class="estado">${situacion}</span>`;
         }
     }
-    if (x.prueba && !datos.pagoWeb) return '<span class="estado aviso">Pago web deshabilitado</span>';
+    if (x.pagoWebLocal && !datos.pagoWeb) return '<span class="estado aviso">Pago web deshabilitado</span>';
     if (x.loteVencido) return textoEstado('En revisión de Almacén','aviso');
     const texto = x.tipo === 'PEDIDO' && x.estado === 'PENDIENTE' ? 'Por preparar' : nombresEstado[x.estado];
     return `<span class="estado ${estilo}">${esc(texto || x.estado)}</span>`;
@@ -89,6 +89,10 @@ function agruparLineas(lineas) {
     }
     return [...grupos.values()];
 }
+function subtotalLinea({cantidad, precio, descuento}) {
+    return cantidad * (centimos(precio) - centimos(descuento ?? 0));
+}
+
 function desglose(x) {
     if (datos.rol==='ALMACENERO' && x.tipo==='PEDIDO') {
         const filas = x.lineas.map(l=>[
@@ -106,7 +110,7 @@ function desglose(x) {
             `<b>${esc(l.nombre)}</b>` + (l.lote && lotes
                 ? `<span class="segunda">Lote ${esc(l.lote)} · ${esc(l.vence || 'Sin fecha')}</span>` : ''),
             esc(l.formato), l.cantidad, soles(l.precio), ...(descuento ? [soles(l.descuento || 0)] : []),
-            '<b>' + enSoles((centimos(l.precio) - centimos(l.descuento || 0)) * l.cantidad) + '</b>'
+            '<b>' + enSoles(subtotalLinea(l)) + '</b>'
         ])
     ) + '</div>';
 }
@@ -200,7 +204,7 @@ function verDocumento(id, mensaje='') {
     const tipo = { COTIZACION: 'Cotización', PEDIDO: 'Pedido', VENTA: cliente ? 'Compra' : 'Venta' }[x.tipo];
     const almacen = datos.rol==='ALMACENERO' && x.tipo==='PEDIDO';
     const solicitud = x.tipo==='COTIZACION' && ['PENDIENTE','DEVUELTA','EN_REVISION'].includes(x.estado);
-    const paso = cliente && !x.loteVencido && x.tipo === 'PEDIDO' && (!x.prueba || datos.pagoWeb) && {
+    const paso = cliente && !x.loteVencido && x.tipo === 'PEDIDO' && (!x.pagoWebLocal || datos.pagoWeb) && {
         PENDIENTE: 'Espera la confirmación de recojo antes de ir a la tienda.',
         PAGADO_POR_PREPARAR: 'Ya pagaste. Espera a que el pedido esté listo para recoger.',
         PREPARADO: 'Paga en Caja y muestra tu código al recoger.',
@@ -231,17 +235,24 @@ function verDocumento(id, mensaje='') {
     else modal.querySelector('[data-op=cerrarModal]').focus();
     modal.scrollTop = 0;
 }
-const paraRecojo = (x) => !x.loteVencido && x.tipo === 'PEDIDO' && (!x.prueba || datos.pagoWeb) && ['PREPARADO', 'PAGADO'].includes(x.estado);
+const paraRecojo = (x) => !x.loteVencido && x.tipo === 'PEDIDO' && (!x.pagoWebLocal || datos.pagoWeb) && ['PREPARADO', 'PAGADO'].includes(x.estado);
 function canalPedido(x) {
     return x.canal==='COMERCIAL' || x.canal==='POS' ? 'Mostrador' : 'Web';
 }
-function filasDocumentos(tipo) {
+function resultadoDocs(tipo) {
+    const todos = seleccionarDocs(tipo);
+    const termino = textoPlano(filtro.texto);
+    const invalido = filtrosDoc.hasta && filtrosDoc.desde > filtrosDoc.hasta;
+    const docs = invalido ? [] : todos.filter(x=>coincideDoc(x,termino));
+    const n = todos.length;
+    const conteo = (docs.length === n ? '' : docs.length + ' de ') + n + (n === 1 ? ' registro' : ' registros');
+    return {docs, n, conteo, termino, invalido};
+}
+function filasDocumentos(tipo, {docs, termino, invalido} = resultadoDocs(tipo)) {
     const enCaja = tipo === 'CAJA';
     const cliente = datos.rol === 'CLIENTE';
-    const termino = textoPlano(filtro.texto);
-    if (filtrosDoc.hasta && filtrosDoc.desde>filtrosDoc.hasta)
+    if (invalido)
         return vacio('La fecha inicial debe ser anterior o igual a la final.');
-    const docs = seleccionarDocs(tipo).filter(x=>coincideDoc(x,termino));
     const prioridad = {
         ALMACENERO: ['PAGADO_POR_PREPARAR','PENDIENTE','PAGADO'],
         CAJERO: ['PREPARADO','PAGADO','PENDIENTE'],
@@ -266,7 +277,7 @@ function filasDocumentos(tipo) {
     const pedido = tipo === 'PEDIDO';
     // Si todas las ventas del filtro están pagadas basta con indicarlo en la suma.
     const todasPagadas = tipo === 'VENTA' && !cliente &&
-        docs.every(x=>x.estado==='PAGADA' && (!x.prueba || datos.pagoWeb));
+        docs.every(x=>x.estado==='PAGADA' && (!x.pagoWebLocal || datos.pagoWeb));
     if (pedido) titulos.push('Pedido', 'Pago');
     else if (!todasPagadas) titulos.push(enCaja ? 'Pago' : 'Estado');
     titulos.push(almacen ? 'Líneas' : 'Total', 'Acciones');
@@ -277,10 +288,10 @@ function filasDocumentos(tipo) {
         const origen = x.origen && !enCaja ? '<span class="segunda origen-doc">De ' + esc(x.origen) + '</span>' : '';
         const canal = (pedido || enCaja) && !cliente
             ? `<span class="segunda${x.canal==='COMERCIAL'?' origen-tienda':''}">${canalPedido(x)} · ${esc(x.fecha.slice(11,16))}</span>`
-            : x.prueba && !enCaja && !pedido ? '<span class="segunda">Pago en línea</span>' : '';
+            : x.pagoWebLocal && !enCaja && !pedido ? '<span class="segunda">Pago en línea</span>' : '';
         const nombreMovil = (pedido || enCaja) && !cliente ? `<span class="cliente-doc">${esc(x.cliente)}</span>` : '';
         const medio = enCaja && x.estado === 'PAGADO' ? '<span class="segunda">' +
-            (x.prueba ? 'En línea · ' : '') + medioDoc(x) + '</span>' : '';
+            (x.pagoWebLocal ? 'En línea · ' : '') + medioDoc(x) + '</span>' : '';
         const fila = ['<b>' + esc(x.codigo) + '</b>' + origen + canal +
             '<span class="estado-movil">' + nombreMovil + (todasPagadas ? medioDoc(x) : estado) + (pedido ? pago : '') + medio + '</span>'];
         if (!enCaja) fila.push(fechaCorta(x.fecha));
@@ -304,14 +315,15 @@ function documentos(tipo) {
     const titulos = { COTIZACION: 'Solicitudes y ofertas', VENTA: 'Ventas registradas',
         PEDIDO: datos.rol === 'ALMACENERO' ? 'Pedidos por preparar e historial' : 'Pedidos para recojo',
         CAJA: 'Pedidos listos para recoger' };
-    const n = seleccionarDocs(tipo).length;
+    const resultado = resultadoDocs(tipo);
+    const {n,conteo} = resultado;
     return `<section class="registros">
-        <div class="fila"><h3>${tipo==='VENTA' && datos.rol==='CLIENTE'?'Historial de compras':titulos[tipo]}</h3><span>${n} ${n === 1 ? 'registro' : 'registros'}</span></div>
+        <div class="fila"><h3>${tipo==='VENTA' && datos.rol==='CLIENTE'?'Historial de compras':titulos[tipo]}</h3><span id="conteo-doc" aria-live="polite">${conteo}</span></div>
         ${tipo === 'COTIZACION' ? '<p>Las ofertas duran 7 días. El stock se reserva al aceptarlas.</p>' : ''}
         ${atajosDeTrabajo(tipo)}
         ${n ? herramientasDocs(tipo) : ''}
         ${!n && datos.rol==='CLIENTE' ? `<div class="inicio-vacio">${boton(tipo==='VENTA'?'Ver mis pedidos':'Explorar catálogo','ver',tipo==='VENTA'?'Pedidos':'Catálogo','suave')}</div>` : ''}
-        <div id="filas-doc" data-tipo="${tipo}">${filasDocumentos(tipo)}</div></section>`;
+        <div id="filas-doc" data-tipo="${tipo}">${filasDocumentos(tipo,resultado)}</div></section>`;
 }
 
 const efectivoEsperado = (c) => centimos(c.inicial) + centimos(c.cobros);
@@ -404,10 +416,10 @@ function mediosWeb() {
     ];
 }
 function camposWeb(medio) {
-    const ejemplo = (campo, etiqueta, valor, modo = 'numeric') =>
+    const ejemplo = (campo, etiqueta, valor, maximo, modo = 'numeric') =>
         `<label>${etiqueta}<input class="form-control" data-ejemplo="${campo}" placeholder="${valor}"
-        autocomplete="off" maxlength="${campo==='numero' ? 19 : valor.length}" inputmode="${modo}" pattern="${valor}"
-        type="${campo==='cvv' ? 'password' : 'text'}" title="Revisa el valor del campo" required></label>`;
+        autocomplete="off" maxlength="${maximo}" inputmode="${modo}"
+        type="${campo==='cvv' ? 'password' : 'text'}" required></label>`;
     if (medio !== 'TARJETA') return `<div class="billetera-web">
         ${digitosBilletera('celular', 'Celular de ' + nombreMedio[medio], '900000000')}
         ${digitosBilletera('codigo', 'Código de aprobación', medio === 'YAPE' ? '123456' : '654321')}</div>`;
@@ -446,13 +458,11 @@ function camposWeb(medio) {
             </div>
             <span class="marca-detectada" role="status"></span>
         </div>
-        <div>${ejemplo('numero', 'Número de tarjeta', numerosPresentacion.visa)}
-        ${ejemplo('titular', 'Titular', 'ANA TORRES', 'text')}
-        <div class="campos-web">${ejemplo('vence', 'Vencimiento', '12/35', 'text')}
-        ${ejemplo('cvv', 'CVV', '123')}</div></div></div>`;
+        <div>${ejemplo('numero', 'Número de tarjeta', '4242 4242 4242 4242', 19)}
+        ${ejemplo('titular', 'Titular', 'ANA TORRES', 100, 'text')}
+        <div class="campos-web">${ejemplo('vence', 'Vencimiento', 'MM/AA', 5)}
+        ${ejemplo('cvv', 'CVV', '123', 3)}</div></div></div>`;
 }
-
-const numerosPresentacion = {visa:'4242424242424242',mastercard:'5555555555554444'};
 
 // La red solo controla la presentación local. El formulario no envía datos de tarjeta.
 function redPorNumero(numero) {
@@ -473,8 +483,7 @@ function actualizarTarjeta() {
     const marca = {visa:'Visa', mastercard:'Mastercard'}[red] ||
         (numero.length >= 4 ? 'Marca no admitida' : '');
     if (avisoRed.textContent !== marca) avisoRed.textContent = marca;
-    const muestra = Object.values(numerosPresentacion).some(n => n.startsWith(numero)) ? numero : '';
-    $('numero-vista').textContent = muestra.padEnd(16, '•').match(/.{4}/g).join(' ');
+    $('numero-vista').textContent = '•••• •••• •••• ' + numero.slice(12,16).padEnd(4,'•');
     $('titular-vista').textContent = valor('titular').toUpperCase() || 'NOMBRE APELLIDO';
     $('vence-vista').textContent = valor('vence') || 'MM/AA';
 }
@@ -499,7 +508,10 @@ function reiniciarFiltrosDoc() {
 function refrescarDocs() {
     reflejarAtajos();
     filtro.pagina = 1;
-    $('filas-doc').innerHTML = filasDocumentos($('filas-doc').dataset.tipo);
+    const filas = $('filas-doc'), tipo = filas.dataset.tipo;
+    const resultado = resultadoDocs(tipo);
+    $('conteo-doc').textContent = resultado.conteo;
+    filas.innerHTML = filasDocumentos(tipo,resultado);
 }
 function esMostrador(x) {
     return x?.tipo==='PEDIDO' && x.canal==='POS' && x.estado==='ENTREGADO';
@@ -576,7 +588,7 @@ function resumenPago(x) {
     if (x.tipo==='COTIZACION') return '';
     if (x.tipo==='PEDIDO' && x.estado==='CANCELADO') return '';
     const venta = x.tipo==='VENTA' ? x : relacionado(x,'VENTA');
-    if (x.prueba && !datos.pagoWeb) return '<div class="resumen-pago"><b>Pago web deshabilitado</b> · Sin ingreso en Caja.</div>';
+    if (x.pagoWebLocal && !datos.pagoWeb) return '<div class="resumen-pago"><b>Pago web deshabilitado</b> · Sin ingreso en Caja.</div>';
     const pendiente = ['PENDIENTE','PREPARADO'].includes(x.estado);
     const recibido = x.medio==='EFECTIVO' && x.recibido!=null;
     const nota = venta?.serie && venta.numero && (datos.rol!=='CLIENTE' || (x.tipo==='PEDIDO'?x:relacionado(x,'PEDIDO'))?.estado==='ENTREGADO') ? nombreComprobante(venta)+' '+esc(venta.serie)+'-'+esc(venta.numero) : '';
@@ -691,17 +703,33 @@ function historialDocumento(x) {
 
 function validarDatoPago(campo) {
     const key=campo.dataset.ejemplo;
-    if (key==='numero') {
-        campo.value=campo.value.replace(/\D/g,'').slice(0,16);
-        const red = redPorNumero(campo.value);
-        campo.pattern = campo.placeholder = numerosPresentacion[red] || numerosPresentacion.visa;
-    } else if (key==='titular') campo.value=campo.value.toUpperCase();
-    else if (key==='vence') {
-        const digitos=campo.value.replace(/\D/g,'').slice(0,4);
-        campo.value=digitos.length>2?digitos.slice(0,2)+'/'+digitos.slice(2):digitos;
-    } else campo.value=campo.value.replace(/\D/g,'');
-    campo.setCustomValidity(campo.value && campo.value!==campo.placeholder?
-        'El valor no coincide con el formato indicado.':'');
+    if (key === 'celular' || key === 'codigo') {
+        campo.value = campo.value.replace(/\D/g, '').slice(0, 1);
+        campo.setCustomValidity(campo.validity.patternMismatch ? 'El celular debe empezar en 9.' : '');
+        return;
+    }
+    let error = '';
+    if (key === 'titular') {
+        const nombre = campo.value.trim();
+        if (!/^[\p{L}\p{M} .’'\-]+$/u.test(nombre) || !/\p{L}/u.test(nombre))
+            error = 'Escribe el nombre del titular sin números.';
+    } else if (key === 'numero') {
+        campo.value = campo.value.replace(/[\s-]/g, '');
+        if (!/^\d{16}$/.test(campo.value) || !redPorNumero(campo.value))
+            error = 'Ingresa los 16 dígitos de una tarjeta Visa o Mastercard.';
+    } else if (key === 'vence') {
+        if (/^\d{3,4}$/.test(campo.value))
+            campo.value = campo.value.slice(0,2) + '/' + campo.value.slice(2);
+        if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(campo.value)) {
+            error = 'Escribe un mes y año válidos en formato MM/AA.';
+        } else {
+            const [mes, anio] = campo.value.split('/').map(Number);
+            if (new Date(2000 + anio, mes, 1) <= new Date()) error = 'La tarjeta está vencida.';
+        }
+    } else if (key === 'cvv' && !/^\d{3}$/.test(campo.value)) {
+        error = 'El CVV debe tener 3 dígitos.';
+    }
+    campo.setCustomValidity(campo.value ? error : '');
 }
 
 
@@ -738,7 +766,7 @@ function elegirPago(x) {
                 <b>${soles(x.total)}</b>${icono('bajar',16)}</summary>
             <div class="contenido-ticket">${lineas.map(l=>`<div class="linea-ticket"><div>${esc(l.nombre)}
                 <span class="segunda">${l.cantidad} × ${esc(l.formato)}</span></div>
-                <b>${enSoles(l.cantidad*(centimos(l.precio)-centimos(l.descuento)))}</b></div>`).join('')}</div>
+                <b>${enSoles(subtotalLinea(l))}</b></div>`).join('')}</div>
             <div class="linea-ticket">Valor sin IGV<b>${enSoles(base)}</b></div>
             <div class="linea-ticket">IGV (${pct} %)<b>${enSoles(total-base)}</b></div>
             ${x.descuento?`<div class="linea-ticket ahorro-ticket">Ahorro incluido<b>${soles(x.descuento)}</b></div>`:''}
@@ -789,7 +817,7 @@ function digitosBilletera(tipo, titulo, muestra) {
         `<input type="text" class="digito-pago" data-ejemplo="${tipo}"
             aria-label="${esc(titulo)}, dígito ${i+1} de ${muestra.length}"
             inputmode="numeric" autocomplete="off" maxlength="1" required
-            placeholder="${digito}" pattern="${digito}">`);
+            placeholder="${digito}" pattern="${tipo === 'celular' && i === 0 ? '9' : '[0-9]'}">`);
     return `<div class="grupo-billetera" role="group" aria-labelledby="titulo-${tipo}">
         <div id="titulo-${tipo}" class="rotulo-billetera">${esc(titulo)}</div>
         <div class="serie-billetera">${casillas.join('')}</div>

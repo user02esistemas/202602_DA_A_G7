@@ -116,10 +116,113 @@ function contenidoCarrito() {
         }
     </footer>`;
 }
-function abrirCarrito() {
+// El carrito recuerda lo que vio el cliente. SQL Server vuelve a validar cada línea al confirmar.
+let detalleVisto = {}, revisionCarrito = 0;
+function recordarPrecios() {
+    const detalle = {};
+    for (const f of lineasActuales()) {
+        detalle[f.id] = detalleVisto[f.id] || {
+            nombre: prod(f.producto).nombre + ' · ' + f.nombre, precio: f.precio, stock: f.stock, factor: f.factor
+        };
+    }
+    for (const id of Object.keys(carrito)) detalle[id] ??= detalleVisto[id];
+    detalleVisto = detalle;
+}
+function cambiosCarrito(panel) {
+    const cambios = [];
+    const actuales = new Map(panel.presentaciones.map(f => [f.id, f]));
+    for (const [id, n] of Object.entries(carrito)) {
+        const f = actuales.get(+id), antes = detalleVisto[id];
+        const nombre = antes?.nombre || 'Presentación ' + id;
+        if (!f?.cotizable || (antes && antes.factor !== f.factor)) {
+            cambios.push({id, cantidad:0, texto:nombre + ' ya no está disponible en esa presentación.'});
+            continue;
+        }
+        if (!antes) continue;
+        const notas = [];
+        let cantidad = n;
+        if (antes.precio !== f.precio) notas.push(soles(antes.precio) + ' → ' + soles(f.precio));
+        if (antes.stock !== f.stock && n > Math.min(f.stock, antes.stock)) {
+            notas.push('Disponible para reservar: ' + f.stock);
+            if (intencion === 'pedido' && f.stock < antes.stock) cantidad = Math.min(n, Math.floor(f.stock));
+        }
+        if (notas.length) cambios.push({id, cantidad, ajustada:cantidad<n, texto:nombre + ' · ' + notas.join(' · ')});
+    }
+    return cambios;
+}
+function mostrarCambios(cambios) {
+    const lista = cambios.map(c => '<p>' + esc(c.texto) + '</p>').join('');
+    lateral.innerHTML = `<header class="cab-carrito"><h2 id="titulo-carrito">Mi carrito</h2>
+        ${accionIcono('cerrarCarrito','cerrar','Cerrar carrito')}</header>
+        <div class="lineas" role="alert"><h3>Algunos productos se actualizaron</h3>
+        ${lista}<p>Actualiza el carrito para revisar el nuevo total. Se conservarán los demás productos.</p>
+        ${cambios.some(c=>!c.cantidad)?'<p>Se retirarán las presentaciones que ya no estén disponibles.</p>':''}
+        ${cambios.some(c=>c.cantidad && c.cantidad<carrito[c.id])?'<p>Las cantidades se ajustarán al stock disponible.</p>':''}</div>
+        <footer class="pie-carrito"><div id="error-carrito" hidden role="alert"></div>
+        ${boton('Actualizar','sincronizarCarrito','','principal w-100')}
+        ${cambios.some(c=>c.ajustada) ? boton('Conservar cantidades para cotizar','actualizarCotizacion','','suave w-100') : ''}
+        ${boton('Vaciar carrito','vaciarCarrito','','enlace')}</footer>`;
+    lateral.querySelector('[data-op=sincronizarCarrito]').focus();
+}
+async function comprobarCarrito(forzar = false) {
+    const revision = ++revisionCarrito;
+    if (!cantidadCarrito()) return false;
+    try {
+        const panel = await api();
+        if (revision !== revisionCarrito || !lateral.open || !cantidadCarrito()) return false;
+        if (panel.rol !== datos.rol || panel.miId !== datos.miId) {
+            location.replace('./');
+            return false;
+        }
+        const cambios = cambiosCarrito(panel);
+        if (!forzar && !cambios.length && !cambiosCarrito(datos).length) return true;
+        mostrarCambios(cambios);
+    } catch (e) {
+        if (revision === revisionCarrito && lateral.open) {
+            if (forzar) mostrarCambios([]);
+            aviso(e.message,true);
+        }
+    }
+    return false;
+}
+async function sincronizarCarrito(cotizar = false) {
+    ++revisionCarrito;
+    ocupado = true;
+    try {
+        invalidarPanel();
+        const panel = await cargar();
+        if (!panel || !lateral.open) return;
+        const cambios = cambiosCarrito(panel);
+        if (cotizar) intencion = 'cotizar';
+        for (const c of cambios) {
+            if (cotizar && c.ajustada) continue;
+            if (c.cantidad) carrito[c.id] = c.cantidad;
+            else delete carrito[c.id];
+        }
+        if (!cantidadCarrito()) {
+            intencion = 'pedido';
+            descripcionCotizacion = '';
+        }
+        detalleVisto = {};
+        guardarCarrito();
+        actualizarCarrito(intencion);
+        aviso(cantidadCarrito() ? 'Carrito actualizado. Revisa las cantidades y el total.' : 'Se retiraron los productos no disponibles.');
+    } catch (e) {
+        aviso(e.message,true);
+    } finally {
+        ocupado = false;
+    }
+}
+function abrirCarrito(forzar = false) {
     $('aviso').hidden = true;
     lateral.innerHTML = contenidoCarrito();
-    lateral.showModal();
+    if (!lateral.open) lateral.showModal();
+    const cambios = cambiosCarrito(datos);
+    if (forzar) {
+        lateral.innerHTML = '<div class="lineas" role="status">Revisando el carrito…</div>';
+        comprobarCarrito(true);
+    } else if (cambios.length) mostrarCambios(cambios);
+    else comprobarCarrito();
 }
 function contadorTienda() {
     const contador = cantidadCarrito();

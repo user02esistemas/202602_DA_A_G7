@@ -33,11 +33,11 @@ function barrasTicket(codigo, dibujar) {
 function documentoTicket(x) {
     if (!x || !['PEDIDO','VENTA'].includes(x.tipo)) return null;
     const pedido = x.tipo==='PEDIDO' ? x : relacionado(x,'PEDIDO');
-    if (!pedido || pedido.estado==='CANCELADO' || ((x.prueba || pedido.prueba) && !datos.pagoWeb)) return null;
+    if (!pedido || pedido.estado==='CANCELADO' || ((x.pagoWebLocal || pedido.pagoWebLocal) && !datos.pagoWeb)) return null;
     if (pedido.estado==='ENTREGADO') {
         if (!['CAJERO','CLIENTE','ADMINISTRADOR'].includes(datos.rol)) return null;
         const venta = x.tipo==='VENTA' ? x : relacionado(pedido,'VENTA');
-        if (venta?.estado!=='PAGADA' || (venta.prueba && !datos.pagoWeb)) return null;
+        if (venta?.estado!=='PAGADA' || (venta.pagoWebLocal && !datos.pagoWeb)) return null;
         return {doc:venta, clase:'venta', titulo:nombreComprobante(venta), icono:'Ventas',
             ancho:anchoTicket, fuente:'Courier'};
     }
@@ -195,7 +195,7 @@ function trazarTicket({doc:x, titulo}) {
     if (x.tipo!=='VENTA' || x.estado!=='PAGADA') throw new Error('Se requiere una venta pagada.');
     const total = centimos(x.total), descuento = centimos(x.descuento || 0);
     const pct = igvPct(x);
-    const base = Math.round(total * 100 / (100 + pct));
+    const base = baseVenta(x);
     const importe = n => (n / 100).toFixed(2);
     const fecha = f => f ? [fechaCorta(f), f.slice(11,16)].filter(Boolean).join(' ') : '';
     const margen = 13, ancho = anchoTicket - 2*margen;
@@ -378,7 +378,7 @@ function gestionarTicket(op,id) {
         return;
     }
     if (op === 'imprimirDoc') {
-        const hoja = $('estilo-ticket').sheet;
+        const hoja = $('estilo-ticket')?.sheet;
         if (!hoja) return aviso('No se pudo preparar la impresión. Descarga el PDF.',true);
         const alto = Math.max(...paginas.map(p=>p.alto));
         const indice = hoja.insertRule(`@page { size: ${ancho}pt ${alto+1}pt; margin: 0; }`,0);
@@ -571,18 +571,34 @@ function paginasReporte(titulo, subtitulo, columnas, filas, resumen = []) {
     return paginas;
 }
 
+// Cada comprobante se redondea por separado con la tasa que tenía al emitirse.
+function baseVenta(venta) {
+    const tasa = Math.round(igvPct(venta) * 100);
+    return Math.round(centimos(venta.total) * 10000 / (10000 + tasa));
+}
+
+function ventasParaReporte() {
+    const filtrar = pagina === 'Ventas';
+    if (filtrar && filtrosDoc.hasta && filtrosDoc.desde > filtrosDoc.hasta) {
+        aviso('La fecha inicial debe ser anterior o igual a la final.', true);
+        return null;
+    }
+    const termino = textoPlano(filtro.texto);
+    return seleccionarDocs('VENTA').filter(v =>
+        v.estado === 'PAGADA' && (!filtrar || coincideDoc(v, termino)));
+}
+
 function descargarReportePdf(tipo) {
     let nombreArchivo = 'Reporte-NorthMedical.pdf';
     let paginas;
     if (tipo === 'reporteVentas') {
-        const ventas = (pagina === 'Ventas'
-            ? seleccionarDocs('VENTA').filter((x) => coincideDoc(x, textoPlano(filtro.texto)))
-            : datos.movimientos.filter((x) => x.tipo === 'VENTA')
-        ).filter((x) => x.estado === 'PAGADA');
+        const ventas = ventasParaReporte();
+        if (!ventas) return;
         const totalCentimos = ventas.reduce((a, x) => a + centimos(x.total), 0);
-        const pct = igvPct();
-        const baseCentimos = Math.round((totalCentimos * 100) / (100 + pct));
-        const periodo = filtrosDoc.desde || filtrosDoc.hasta
+        const baseCentimos = ventas.reduce((a, x) => a + baseVenta(x), 0);
+        const tasas = new Set(ventas.map(igvPct));
+        const etiquetaIgv = tasas.size === 1 ? `IGV (${igvPct(ventas[0])} %)` : 'IGV total';
+        const periodo = pagina === 'Ventas' && (filtrosDoc.desde || filtrosDoc.hasta)
             ? `Periodo: ${filtrosDoc.desde ? fechaCorta(filtrosDoc.desde) : 'Inicio'} al ${filtrosDoc.hasta ? fechaCorta(filtrosDoc.hasta) : 'Hoy'}`
             : `Total de registros: ${ventas.length} ventas pagadas`;
         paginas = paginasReporte(
@@ -605,7 +621,7 @@ function descargarReportePdf(tipo) {
             [
                 ['Operaciones', String(ventas.length)],
                 ['Valor sin IGV', enSoles(baseCentimos)],
-                [`IGV (${pct} %)`, enSoles(totalCentimos - baseCentimos)],
+                [etiquetaIgv, enSoles(totalCentimos - baseCentimos)],
                 ['Total vendido', enSoles(totalCentimos)]
             ]
         );
@@ -642,9 +658,7 @@ function descargarReportePdf(tipo) {
         const limite = new Date(fechaLocal() + 'T00:00:00Z');
         limite.setUTCDate(limite.getUTCDate() + dias);
         const hasta = limite.toISOString().slice(0, 10);
-        const criticos = (datos.lotes || []).filter(
-            (l) => (l.cantidad > 0 || l.abiertas > 0) && (!l.vigente || (l.vence && l.vence <= hasta))
-        );
+        const criticos = (datos.lotes || []).filter(l=>loteEnAlerta(l,hasta));
         paginas = paginasReporte(
             'Reporte de vencimientos y lotes críticos',
             `Lotes con existencias no vigentes o por vencer en los próximos ${dias} días (${criticos.length} lotes)`,
@@ -700,18 +714,14 @@ function descargarCsv(nombreArchivo, encabezados, filas) {
 function exportarCsv(tipo) {
     const hoy = fechaLocal();
     if (tipo === 'csvVentas') {
-        const ventas = (pagina === 'Ventas'
-            ? seleccionarDocs('VENTA').filter((x) => coincideDoc(x, textoPlano(filtro.texto)))
-            : datos.movimientos.filter((x) => x.tipo === 'VENTA')
-        ).filter((x) => x.estado === 'PAGADA');
-        const pct = igvPct();
+        const ventas = ventasParaReporte();
+        if (!ventas) return;
         descargarCsv(
             `Ventas-NorthMedical-${hoy}.csv`,
-            ['Fecha', 'Código', 'Comprobante', 'Cliente', 'Medio de pago', 'Canal', 'Documento origen', 'Valor sin IGV (S/)', `IGV ${pct}% (S/)`, 'Total (S/)'],
+            ['Fecha', 'Código', 'Comprobante', 'Cliente', 'Medio de pago', 'Canal', 'Documento origen', 'Tasa IGV (%)', 'Valor sin IGV (S/)', 'IGV (S/)', 'Total (S/)'],
             ventas.map((v) => {
                 const total = centimos(v.total);
-                const p = igvPct(v);
-                const base = Math.round((total * 100) / (100 + p));
+                const base = baseVenta(v);
                 return [
                     v.fecha,
                     v.codigo,
@@ -720,6 +730,7 @@ function exportarCsv(tipo) {
                     nombreMedio[v.medio] || v.medio || '—',
                     v.canalPago === 'WEB' ? 'En línea' : 'Tienda',
                     v.origen || 'Mostrador',
+                    igvPct(v),
                     (base / 100).toFixed(2),
                     ((total - base) / 100).toFixed(2),
                     (total / 100).toFixed(2)

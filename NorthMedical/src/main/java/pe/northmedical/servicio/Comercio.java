@@ -591,7 +591,7 @@ public class Comercio extends Gestion {
         numero("SELECT id_metodo_pago FROM metodo_pago WHERE nombre=? AND activo=1 AND habilitado_web=1", metodo);
         inventario.verificar(id, "pagarWeb");
         int pago = registrarVenta(id, cliente, (BigDecimal) doc.get("total"), "WEB", false);
-        ejecutar("UPDATE movimiento SET observaciones=? WHERE id_movimiento=?", "DEMO_" + medio, pago);
+        ejecutar("UPDATE movimiento SET observaciones=? WHERE id_movimiento=?", medio, pago);
         estado(id, "PAGADO_POR_PREPARAR");
     }
 
@@ -652,7 +652,7 @@ public class Comercio extends Gestion {
                         SELECT COUNT(*) FROM movimiento_referencia r
                         JOIN movimiento pago ON pago.id_movimiento=r.id_movimiento
                         WHERE r.id_movimiento_referencia=? AND r.tipo_relacion='PAGO_PEDIDO'
-                        AND pago.estado='DEMO'
+                        AND pago.canal='WEB' AND pago.estado IN ('REGISTRADA','DEMO')
                         """,id)>0)
                     throw new IllegalArgumentException("El pago no está confirmado. No se puede entregar el pedido.");
                 entregar(id, cliente, "ALMACEN");
@@ -731,7 +731,7 @@ public class Comercio extends Gestion {
                 UPDATE movimiento SET observaciones=NULL WHERE id_movimiento=? AND canal IN ('COMERCIAL','WEB')
                 AND JSON_VALUE(CASE WHEN ISJSON(observaciones)=1 THEN observaciones END,'$.receptor') IS NOT NULL
                 """, id);
-        int cobro = vincular("PAGO", canal, cliente, canal.equals("POS") ? "CONFIRMADO" : "DEMO", id, "PAGO_PEDIDO");
+        int cobro = vincular("PAGO", canal, cliente, canal.equals("POS") ? "CONFIRMADO" : "REGISTRADA", id, "PAGO_PEDIDO");
         ejecutar("UPDATE movimiento SET total=? WHERE id_movimiento=?", total, cobro);
         ejecutar(
                 "INSERT INTO movimiento_referencia(id_movimiento,id_movimiento_referencia,tipo_relacion) VALUES (?,?,'PAGO_VENTA')",

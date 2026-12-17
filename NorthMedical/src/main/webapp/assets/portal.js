@@ -185,8 +185,7 @@ document.addEventListener('input', (e) => {
     }
     if (e.target.id === 'buscar-doc') {
         filtro.texto = e.target.value;
-        filtro.pagina = 1;
-        $('filas-doc').innerHTML = filasDocumentos($('filas-doc').dataset.tipo);
+        refrescarDocs();
     }
     if (e.target.id === 'buscar-inv') {
         filtro.texto = e.target.value;
@@ -280,7 +279,7 @@ document.addEventListener('click', async (e) => {
     if (['csvVentas','csvInventario','csvLotes','csvKardex'].includes(op)) return exportarCsv(op);
     if (op === 'verKardex') return verKardex(id);
     if (op === 'lotesCriticos') {
-        Object.assign(filtro, { pagina: 1, estado: '', grupo: '', marca: '', lote: 'proximo', tab: 'Productos', texto: '' });
+        Object.assign(filtro, { pagina: 1, estado: '', grupo: '', marca: '', lote: 'critico', tab: 'Productos', texto: '' });
         pagina = 'Lotes';
         pintar();
         window.scrollTo(0, 0);
@@ -336,6 +335,8 @@ document.addEventListener('click', async (e) => {
         return $('cesta').scrollIntoView({ behavior: 'smooth' });
     }
     if (op === 'cerrarCarrito') return lateral.close();
+    if (op === 'sincronizarCarrito' || op === 'actualizarCotizacion')
+        return sincronizarCarrito(op === 'actualizarCotizacion');
     if (op === 'continuarCompra') {
         lateral.close();
         if (pagina === 'Producto') return volverCatalogo();
@@ -523,6 +524,7 @@ document.addEventListener('click', async (e) => {
     }
     if (op === 'reservarWeb') return formulario('pedidoWeb',0);
     if (op === 'pedido' || op === 'cotizar' || op === 'reservarCaja') {
+        if (lateral.open && datos.rol === 'CLIENTE' && !(await comprobarCarrito())) return;
         if (op === 'pedido' && lateral.open && intencion === 'pedido') return revisarCompra();
         if (esOperacion() && faltaCliente())
             return aviso('Selecciona una cuenta de cliente.', true);
@@ -578,6 +580,11 @@ function admiteActualizacion() {
         !Array.from(app.querySelectorAll('[data-form=series] input')).some(i=>i.value!==i.defaultValue);
 }
 function actualizarCola() {
+    if (lateral.open && !document.hidden && !ocupado && lateral.querySelector('[data-linea]') &&
+        !document.activeElement?.matches('input,textarea')) {
+        comprobarCarrito();
+        return;
+    }
     if (!['Caja','Pedidos','Cotizaciones','Mis cotizaciones','Ventas','Resumen'].includes(pagina) ||
         !admiteActualizacion()) return;
     cargar(true).catch(() => { /* Se reintentará en la siguiente actualización. */ });

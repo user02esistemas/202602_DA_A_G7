@@ -303,13 +303,14 @@ final class Panel extends Consultas {
                     && !"RUC".equals(doc.get("tipoReceptor")))
                 doc.put("numeroReceptor","****"+n.substring(Math.max(0,n.length()-4)));
             var pg = pagoPorDoc.get(doc.get("id"));
-            boolean demo = pg != null && "DEMO".equals(pg.get("estadoPago"));
+            boolean pagoWebLocal = pg != null && "WEB".equals(pg.get("canalPago"))
+                    && ("REGISTRADA".equals(pg.get("estadoPago")) || "DEMO".equals(pg.get("estadoPago")));
             String medio = null;
-            if (demo) {
-                Object obs = pg.get("obsPago");
-                if ("DEMO_YAPE".equals(obs)) medio = "YAPE";
-                else if ("DEMO_PLIN".equals(obs)) medio = "PLIN";
-                else if ("DEMO_TARJETA".equals(obs)) medio = "TARJETA";
+            if (pagoWebLocal) {
+                // Los pagos anteriores conservan el prefijo en sus observaciones.
+                String registrado = Objects.toString(pg.get("obsPago"), "");
+                if (registrado.startsWith("DEMO_")) registrado = registrado.substring(5);
+                if (Set.of("YAPE", "PLIN", "TARJETA").contains(registrado)) medio = registrado;
             } else if (pg != null) {
                 Object mNombre = pg.get("nombreMetodo"), pasarela = pg.get("pasarela");
                 if ("YAPE_PLIN".equals(mNombre) && ("YAPE".equals(pasarela) || "PLIN".equals(pasarela)))
@@ -317,7 +318,7 @@ final class Panel extends Consultas {
                 else medio = (String) mNombre;
             }
             doc.put("medio", medio);
-            doc.put("prueba", demo);
+            doc.put("pagoWebLocal", pagoWebLocal);
             doc.put("recibido", pg != null ? pg.get("recibido") : null);
             doc.put("canalPago", pg != null ? pg.get("canalPago") : null);
             doc.put("vuelto", pg != null ? pg.get("vuelto") : null);

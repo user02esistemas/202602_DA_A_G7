@@ -9,18 +9,18 @@
 <link rel="preload" href="assets/fuentes/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <title>North Medical | Gestión comercial</title>
 <link rel="stylesheet" href="assets/bootstrap.min.css">
-<link rel="stylesheet" href="assets/portal.css?v=69">
+<link rel="stylesheet" href="assets/portal.css?v=70">
 <link rel="stylesheet" id="estilo-ticket" href="assets/ticket.css?v=62">
 <script defer src="assets/iconos.js?v=48"></script>
-<script defer src="assets/base.js?v=66"></script>
-<script defer src="assets/inventario.js?v=23"></script>
-<script defer src="assets/tienda.js?v=69"></script>
-<script defer src="assets/operaciones.js?v=69"></script>
+<script defer src="assets/base.js?v=73"></script>
+<script defer src="assets/inventario.js?v=73"></script>
+<script defer src="assets/tienda.js?v=73"></script>
+<script defer src="assets/operaciones.js?v=74"></script>
 <script defer src="assets/administracion.js?v=66"></script>
-<script defer src="assets/navegacion.js?v=69"></script>
-<script defer src="assets/formularios.js?v=70"></script>
-<script defer src="assets/ticket.js?v=69"></script>
-<script defer src="assets/portal.js?v=69"></script>
+<script defer src="assets/navegacion.js?v=74"></script>
+<script defer src="assets/formularios.js?v=73"></script>
+<script defer src="assets/ticket.js?v=74"></script>
+<script defer src="assets/portal.js?v=73"></script>
 </head>
 <body>
 <div id="app"><jsp:include page="${empty modo ? 'panel.jsp' : 'acceso.jsp'}"/></div>

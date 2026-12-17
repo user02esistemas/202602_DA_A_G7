@@ -174,6 +174,9 @@ function inventario() {
     )}</div>`
     }</section>`;
 }
+function loteEnAlerta(l,hasta) {
+    return (l.cantidad > 0 || l.abiertas > 0) && (!l.vigente || (l.vence && l.vence <= hasta));
+}
 function lotesFiltrados() {
     const dias = diasAlertaVencimiento();
     const limite = new Date(fechaLocal() + 'T00:00:00Z');
@@ -184,6 +187,7 @@ function lotesFiltrados() {
         (l) =>
             (!filtro.lote ||
                 {
+                    critico: loteEnAlerta(l,hasta),
                     proximo: proximo(l),
                     vencido: !l.vigente,
                     reservado: l.reservas > 0 || l.apartadas > 0,
@@ -252,6 +256,7 @@ function lotes() {
     const estados = [
         ['', 'Todos los lotes'],
         ['conStock', 'Con existencias'],
+        ['critico', 'No vigentes y por vencer'],
         ['proximo', `Vencen en ${dias} días`],
         ['vencido', 'No vigentes'],
         ['reservado', 'Con reservas'],

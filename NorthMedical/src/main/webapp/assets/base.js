@@ -46,9 +46,14 @@ function claveCarrito() {
 function guardarCarrito() {
     const k = claveCarrito();
     if (!k) return;
+    if (datos.rol === 'CLIENTE') recordarPrecios();
     try {
         if (Object.keys(carrito).length) sessionStorage.setItem(k, JSON.stringify(carrito));
         else sessionStorage.removeItem(k);
+        if (datos.rol === 'CLIENTE') {
+            if (Object.keys(carrito).length) sessionStorage.setItem(k + '.detalle', JSON.stringify(detalleVisto));
+            else sessionStorage.removeItem(k + '.detalle');
+        }
     } catch {}
 }
 function restaurarCarrito() {
@@ -63,6 +68,8 @@ function restaurarCarrito() {
                 if (/^[1-9][0-9]*$/.test(id) && Number.isInteger(n) && n >= 1 && n <= 99999)
                     carrito[id] = n;
             }
+            if (datos.rol === 'CLIENTE')
+                detalleVisto = JSON.parse(sessionStorage.getItem(k + '.detalle') || 'null') || {};
         }
     } catch {}
 }
@@ -75,7 +82,14 @@ const productos = () =>
             (!x.marca || datos.marcas.some((m) => m.id === x.marca && m.activo))
     );
 function aviso(t, error = false) {
-    const n = lateral.open ? $('error-carrito') : modal.open ? $('error') : $('aviso');
+    const caja = modal.open ? modal : lateral.open ? lateral : null;
+    let n = caja ? caja.querySelector('#error,#error-carrito,[data-aviso]') : $('aviso');
+    if (caja && !n) {
+        n = document.createElement('div');
+        n.dataset.aviso = '';
+        n.setAttribute('role','alert');
+        caja.prepend(n);
+    }
     n.hidden = false;
     n.textContent = t;
     n.className = error ? 'error' : 'ok';
@@ -146,15 +160,12 @@ async function cargar(fondo = false) {
     const y = window.scrollY;
     datos = panel;
     restaurarCarrito();
-    if (Object.keys(carrito).length) {
-        const visibles = new Set(productos().map(p=>p.id));
-        for (const id of Object.keys(carrito))
-            if (!visibles.has(formato(+id)?.producto)) delete carrito[id];
-    }
+    if (datos.rol !== 'CLIENTE') depurarOperacion();
     guardarCarrito();
     if (!pagina) pagina = datos.rol === 'CLIENTE' && idEnlace() ? 'Producto' : inicioRol[datos.rol];
     pintar();
     if (fondo) window.scrollTo(0,y);
+    return panel;
 }
 async function guardar(p, siguiente = '') {
     if (ocupado) return;
@@ -248,14 +259,14 @@ async function guardar(p, siguiente = '') {
             ['ventaDirecta', 'pedido', 'pedidoWeb', 'cotizar'].includes(p.accion) &&
             /stock insuficiente|cambió|inactivo/i.test(e.message)
         ) {
+            if (datos.rol === 'CLIENTE') {
+                modal.close();
+                abrirCarrito(true);
+                return;
+            }
             try {
                 await cargar();
-                if (p.accion==='ventaDirecta' || (p.accion==='cotizar' && datos.rol!=='CLIENTE')) modal.close();
-                else if (lateral.open) actualizarCarrito('cerrarCarrito');
-                else if (modal.open && modal.querySelector('.revisar-compra, [data-form=pedidoWeb]')) {
-                    modal.close();
-                    abrirCarrito();
-                }
+                modal.close();
             } catch {
                 /* Mantener el aviso original si la consulta falla. */
             }
@@ -369,6 +380,11 @@ function cambiarVista(destino) {
         });
     }
     pagina = destino;
+    if (esOperacion()) depurarOperacion();
+}
+function depurarOperacion() {
+    for (const id of Object.keys(carrito))
+        if (!formato(+id)?.cotizable) delete carrito[id];
 }
 
 const textoPlano = (v) =>

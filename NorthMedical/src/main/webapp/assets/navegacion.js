@@ -313,19 +313,17 @@ function resumenGeneral() {
     const ventas = docs.filter(x=>x.tipo==='VENTA' && x.estado==='PAGADA');
     const dia = fechaLocal();
     const hoy = ventas.filter(x=>x.fecha.slice(0,10)===dia);
-    const enCaja = hoy.filter(x=>!x.prueba && x.canalPago==='POS');
+    const enCaja = hoy.filter(x=>!x.pagoWebLocal && x.canalPago==='POS');
     const suma = (lista) => enSoles(lista.reduce((total,x)=>total+centimos(x.total),0));
     const bajos = productos().filter(x=>!enStock(x)).sort((a,b)=>libres(a.id)-libres(b.id));
     const revision = docs.filter(x=>x.tipo==='COTIZACION' && x.estado==='EN_REVISION');
-    const pendientes = pedidos.filter(x=>(!x.prueba || datos.pagoWeb) && estadoCoincide(x,'PREPARACION'));
+    const pendientes = pedidos.filter(x=>(!x.pagoWebLocal || datos.pagoWeb) && estadoCoincide(x,'PREPARACION'));
     const listos = pedidos.filter(paraRecojo);
     const dias = diasAlertaVencimiento();
     const limite = new Date(dia + 'T00:00:00Z');
     limite.setUTCDate(limite.getUTCDate() + dias);
     const hasta = limite.toISOString().slice(0, 10);
-    const lotesCriticos = (datos.lotes || []).filter(
-        (l) => (l.cantidad > 0 || l.abiertas > 0) && (!l.vigente || (l.vence && l.vence <= hasta))
-    );
+    const lotesCriticos = (datos.lotes || []).filter(l=>loteEnAlerta(l,hasta));
     const lotesVencidos = lotesCriticos.filter((l) => !l.vigente).length;
     const indicador = (titulo,n,op,clave,icon,nota)=>`<button type="button" data-op="${op}" data-id="${clave}">
         <span>${icono(icon,18)}${titulo}</span><b>${n}</b><span>${nota}${icono('flecha',16)}</span></button>`;
