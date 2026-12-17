@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160">
+<defs>
+<linearGradient id="white" x2=".32" y2="1"><stop stop-color="#fff"/><stop offset=".6" stop-color="#f2f7fc"/><stop offset="1" stop-color="#c3d6e6"/></linearGradient>
+<linearGradient id="steel" x2="1" y2=".22"><stop stop-color="#64839c"/><stop offset=".18" stop-color="#e6f2ff"/><stop offset=".4" stop-color="#94aebd"/><stop offset=".67" stop-color="#ffffff"/><stop offset="1" stop-color="#6887a5"/></linearGradient>
+<linearGradient id="navy" x2=".6" y2="1"><stop stop-color="#325778"/><stop offset="1" stop-color="#092643"/></linearGradient>
+<linearGradient id="blue" x2=".65" y2="1"><stop stop-color="#90d7ff"/><stop offset=".43" stop-color="#4399e5"/><stop offset="1" stop-color="#1959ad"/></linearGradient>
+<linearGradient id="mint" x2=".7" y2="1"><stop stop-color="#61e2d4"/><stop offset="1" stop-color="#008c8e"/></linearGradient>
+<linearGradient id="glass"><stop stop-color="#a3c6dc"/><stop offset=".2" stop-color="white"/><stop offset=".65" stop-color="#e7f3fb"/><stop offset="1" stop-color="#8cabc3"/></linearGradient>
+<pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4M0 0v4" stroke="#8da8b9" stroke-width=".9" opacity=".55"/></pattern>
+<filter id="blur" x="-.35" y="-2" width="1.7" height="5"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<ellipse cx="122" cy="139" rx="70" ry="7" fill="#38607c" opacity=".15" filter="url(#blur)"/>
+<path d="M85 116C13 157 13 37 75 56M140 104C174 142 239 115 196 76" fill="none" stroke="#506784" stroke-width="7"/>
+<g transform="rotate(13 171 68)"><rect x="131" y="19" width="75" height="94" rx="17" fill="url(#navy)"/><ellipse cx="168" cy="25" rx="36" ry="12" fill="#637a94"/><ellipse cx="168" cy="25" rx="29" ry="8" fill="#0d233b"/><path d="M141 63q33 8 63 0M141 71q33 8 63 0" stroke="#c6d7e3" fill="none" stroke-dasharray="3 3"/><path d="M179 88h18m-6-5 6 5-6 5" fill="none" stroke="white" stroke-width="2"/></g>
+<g transform="rotate(-9 95 85)"><rect x="45" y="35" width="113" height="104" rx="20" fill="#8da6b9"/><rect x="45" y="28" width="113" height="104" rx="20" fill="url(#white)" stroke="#b4c8d8"/>
+<rect x="60" y="40" width="82" height="60" rx="6" fill="#6e8995"/><rect x="63" y="43" width="76" height="54" rx="4" fill="#c5ded9"/>
+<g fill="#243d47" font-family="monospace" font-weight="bold"><text x="67" y="61" font-size="9">SYS</text><text x="67" y="81" font-size="9">DIA</text><text x="91" y="68" font-size="24">120</text><text x="106" y="90" font-size="22">80</text></g>
+<circle cx="126" cy="115" r="11" fill="url(#blue)"/><rect x="63" y="111" width="19" height="8" rx="4" fill="url(#steel)"/><rect x="86" y="111" width="19" height="8" rx="4" fill="url(#steel)"/></g>
+</svg>

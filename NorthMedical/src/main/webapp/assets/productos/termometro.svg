@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160">
+<defs>
+<linearGradient id="white" x2=".32" y2="1"><stop stop-color="#fff"/><stop offset=".6" stop-color="#f2f7fc"/><stop offset="1" stop-color="#c3d6e6"/></linearGradient>
+<linearGradient id="steel" x2="1" y2=".22"><stop stop-color="#64839c"/><stop offset=".18" stop-color="#e6f2ff"/><stop offset=".4" stop-color="#94aebd"/><stop offset=".67" stop-color="#ffffff"/><stop offset="1" stop-color="#6887a5"/></linearGradient>
+<linearGradient id="navy" x2=".6" y2="1"><stop stop-color="#325778"/><stop offset="1" stop-color="#092643"/></linearGradient>
+<linearGradient id="blue" x2=".65" y2="1"><stop stop-color="#90d7ff"/><stop offset=".43" stop-color="#4399e5"/><stop offset="1" stop-color="#1959ad"/></linearGradient>
+<linearGradient id="mint" x2=".7" y2="1"><stop stop-color="#61e2d4"/><stop offset="1" stop-color="#008c8e"/></linearGradient>
+<linearGradient id="glass"><stop stop-color="#a3c6dc"/><stop offset=".2" stop-color="white"/><stop offset=".65" stop-color="#e7f3fb"/><stop offset="1" stop-color="#8cabc3"/></linearGradient>
+<pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4M0 0v4" stroke="#8da8b9" stroke-width=".9" opacity=".55"/></pattern>
+<filter id="blur" x="-.35" y="-2" width="1.7" height="5"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<ellipse cx="122" cy="139" rx="70" ry="7" fill="#38607c" opacity=".15" filter="url(#blur)"/>
+<g transform="rotate(-31 120 80)">
+<rect x="19" y="76" width="68" height="14" rx="7" fill="#b8d4dc"/>
+<rect x="19" y="73" width="68" height="14" rx="7" fill="url(#white)"/>
+<path d="M33 73H20a7 7 0 1 0 0 14h13Z" fill="url(#steel)"/>
+<path d="M49 72Q70 69 93 58Q101 55 115 55H209Q226 74 209 105H115Q96 105 77 95L49 88Z" fill="#a3b7cb"/>
+<path d="M49 71Q70 68 93 57Q101 54 115 54H209Q226 71 209 101H115Q96 101 77 91L49 87Z" fill="url(#white)"/>
+<rect x="95" y="62" width="60" height="31" rx="6" fill="url(#navy)"/><rect x="98" y="65" width="54" height="25" rx="4" fill="#b6d5c9"/>
+<text x="102" y="84" font-family="monospace" font-weight="bold" font-size="17" fill="#213c44">36.5°</text>
+<circle cx="176" cy="77" r="9" fill="url(#mint)"/><path d="M198 54Q210 68 198 101H213Q235 78 213 54Z" fill="url(#mint)"/></g>
+</svg>

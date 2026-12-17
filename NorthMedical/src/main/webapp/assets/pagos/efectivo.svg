@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 42" fill="none">
+  <title>Pago en efectivo</title>
+  <g transform="rotate(-11 29 20)" stroke="#17634b" stroke-width="1.6">
+    <rect x="5" y="5" width="48" height="26" rx="2" fill="#80c99e"/>
+    <path d="M8 10h42" stroke="#e0f3d7"/>
+  </g>
+  <rect x="4" y="12" width="50" height="26" rx="2" fill="#a0e1ad" stroke="#196348" stroke-width="1.6"/>
+  <path d="M8 20q4 0 4-4h34q0 4 4 4v10q-4 0-4 4H12q0-4-4-4Z" fill="#49ac79" stroke="#21714f" stroke-width="1.2"/>
+  <ellipse cx="28" cy="25" rx="8.5" ry="10" fill="#e6f8d8" stroke="#21714f" stroke-width="1.2"/>
+  <path d="M29 21q-5-2-5 1.5c0 2.4 5 1.5 5 4 0 2-2.8 3.2-5 1.8M33 20l-2.5 10" stroke="#17634b" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="14" cy="25" r="1.6" fill="#e6f8d8"/>
+  <g stroke="#ad630d" stroke-width="1.4">
+    <path d="M45 16h20v15c0 5-20 5-20 0Z" fill="#eaa733"/>
+    <path d="M45 21c0 5 20 5 20 0m-20 5c0 5 20 5 20 0"/>
+    <ellipse cx="55" cy="16" rx="10" ry="3.6" fill="#ffe795"/>
+    <circle cx="46" cy="31" r="9" fill="#ffce52"/>
+    <circle cx="46" cy="31" r="6.1" stroke="#e5961a" fill="#ffe787"/>
+    <path d="M44 29l2-1.5v7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

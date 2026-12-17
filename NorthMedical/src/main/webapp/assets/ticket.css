@@ -1,0 +1,40 @@
+.nota-entrega{font-size:13px;color:var(--gris);margin:8px 0}
+#modal:has(.vista-ticket){padding:0;width:min(400px,96vw);overflow:hidden}
+.vista-ticket{display:flex;flex-direction:column;max-height:90dvh}
+.vista-ticket>.fila{padding:10px 16px;margin:0;border-bottom:1px solid var(--linea)}
+.rollo-ticket{min-height:0;background:#e8eef0;padding:14px;overflow:auto;overscroll-behavior:contain}
+.rollo-ticket svg{display:block;width:100%;max-width:330px;height:auto;margin:auto;background:#fff;box-shadow:0 3px 9px #0d26321a}
+.rollo-ticket svg+svg{margin-top:12px}
+.pie-ticket{text-align:center;padding:12px 14px 5px;border-top:1px solid var(--linea)}
+@media screen{
+ #modal:has([data-documento=pase]){width:min(480px,96vw);border-radius:12px}
+ #modal:has([data-documento=preparacion]){width:min(580px,96vw)}
+ [data-documento=pase]>.fila{position:relative;justify-content:center;padding:15px 48px}
+ [data-documento=pase]>.fila h3{margin:0;text-align:center}
+ [data-documento=pase]>.fila button{position:absolute;right:12px;top:50%;transform:translateY(-50%)}
+ [data-documento=pase] .rollo-ticket{background:#f2f6f6}
+ [data-documento=pase] .pie-ticket .acciones .btn{border-radius:7px}
+ [data-documento=pase] .rollo-ticket svg{max-width:none;border-radius:9px;box-shadow:0 2px 8px #103a4010,0 0 0 1px #dfe8e8}
+ [data-documento=preparacion] .rollo-ticket svg{max-width:none}
+}
+@media screen and (max-width:480px){
+ [data-documento=pase] .rollo-ticket,[data-documento=preparacion] .rollo-ticket{padding:6px}
+ [data-documento=preparacion] .rollo-ticket svg{min-width:414px}
+}
+.pie-ticket .acciones{gap:8px}
+.pie-ticket .acciones .btn{flex:1;padding:10px 6px;font-size:14px}
+.pie-ticket .enlace{font-size:13px}
+@media print{
+    html:has(.vista-ticket),body:has(.vista-ticket),#modal:has(.vista-ticket),.vista-ticket,.rollo-ticket{
+        display:block!important;position:static!important;overflow:visible!important;
+        padding:0!important;margin:0!important;width:auto!important;height:auto!important;
+        min-height:0!important;max-width:none!important;max-height:none!important;
+        background:white!important;box-shadow:none!important;border:0!important
+    }
+    body:has(.vista-ticket)>:not(#modal),#modal:has(.vista-ticket)::backdrop,
+    .vista-ticket>.fila,.vista-ticket>.pie-ticket{display:none!important}
+    .rollo-ticket svg{width:80mm;max-width:none;margin:0!important;box-shadow:none;break-inside:avoid}
+    [data-documento=pase] .rollo-ticket svg{width:340pt;max-width:100%;margin:0 auto!important}
+    [data-documento=preparacion] .rollo-ticket svg{width:419.53pt}
+    .rollo-ticket svg+svg{break-before:page}
+}
