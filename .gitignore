@@ -1,0 +1,21 @@
+# Archivos generados por Maven
+target/
+*.class
+*.war
+
+# Configuración de entornos de desarrollo
+.idea/
+.vscode/
+nbproject/private/
+
+# Archivos temporales y registros
+*.log
+*.tmp
+
+# Variables de entorno
+.env
+.env.local
+
+# Archivos del sistema operativo
+Thumbs.db
+.DS_Store
